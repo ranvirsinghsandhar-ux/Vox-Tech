@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Vox — Customer Voice AI</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        bg:      '#111110',
+        surface: '#1c1c1a',
+        border:  '#2e2e2b',
+        muted:   '#9c9a92',
+        text:    '#faf9f5',
+        subtle:  '#c2c0b6',
+        teal:    { DEFAULT: '#1d9e75', light: '#9fe1cb', dark: '#085040', border: '#5dcaa5' },
+        purple:  { DEFAULT: '#534ab7', light: '#cecbf6', dark: '#3c3489', border: '#afa9ec' },
+        rust:    { DEFAULT: '#d85a30', light: '#f5c4b3', dark: '#712b13', border: '#f09978' },
+      },
+      fontFamily: {
+        sans: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+      },
+    }
+  }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  * { box-sizing: border-box; }
+  body { background: #111110; color: #faf9f5; font-family: 'Inter', sans-serif; margin: 0; }
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: #1c1c1a; }
+  ::-webkit-scrollbar-thumb { background: #2e2e2b; border-radius: 2px; }
+
+  .tab-active { color: #faf9f5 !important; border-bottom: 2px solid #1d9e75; }
+  .tab-inactive { color: #9c9a92; border-bottom: 2px solid transparent; }
+
+  .persona-card-teal   { background: #085040; border-color: #5dcaa5; }
+  .persona-card-purple { background: #3c3489; border-color: #afa9ec; }
+  .persona-card-rust   { background: #712b13; border-color: #f09978; }
+  .persona-card-blue   { background: #0d3460; border-color: #6ba3d6; }
+  .persona-card-pink   { background: #5c1a3a; border-color: #e09abf; }
+
+  .tag-pain      { background: rgba(216,90,48,0.15); color: #f09978; border: 1px solid rgba(216,90,48,0.3); }
+  .tag-praise    { background: rgba(29,158,117,0.15); color: #5dcaa5; border: 1px solid rgba(29,158,117,0.3); }
+  .tag-churn_risk { background: rgba(200,50,50,0.15); color: #f08080; border: 1px solid rgba(200,50,50,0.3); }
+  .tag-feature_request { background: rgba(83,74,183,0.15); color: #afa9ec; border: 1px solid rgba(83,74,183,0.3); }
+  .tag-pricing   { background: rgba(200,160,30,0.15); color: #d4b840; border: 1px solid rgba(200,160,30,0.3); }
+  .tag-onboarding { background: rgba(50,130,200,0.15); color: #80b8e8; border: 1px solid rgba(50,130,200,0.3); }
+  .tag-delight   { background: rgba(29,158,117,0.2); color: #9fe1cb; border: 1px solid rgba(29,158,117,0.4); }
+  .tag-default   { background: rgba(100,100,100,0.15); color: #9c9a92; border: 1px solid rgba(100,100,100,0.3); }
+
+  .prose { line-height: 1.7; }
+  .prose p { margin: 0 0 0.75rem 0; }
+  .prose ul { margin: 0.5rem 0; padding-left: 1.25rem; }
+  .prose li { margin: 0.2rem 0; }
+
+  .source-badge { font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; }
+  .blink { animation: blink 0.8s step-end infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .spinner { animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  textarea:focus, input:focus { outline: none; }
+  button:focus-visible { outline: 2px solid #1d9e75; outline-offset: 2px; }
+
+  .risk-low    { color: #5dcaa5; }
+  .risk-medium { color: #d4b840; }
+  .risk-high   { color: #f08080; }
+
+  .segment-enterprise  { background: rgba(83,74,183,0.2); color: #afa9ec; }
+  .segment-mid-market  { background: rgba(29,158,117,0.2); color: #5dcaa5; }
+  .segment-startup     { background: rgba(216,90,48,0.2); color: #f09978; }
+
+  .ingest-type-btn.active { background: #1d9e75; color: #fff; border-color: #1d9e75; }
+</style>
+</head>
+<body>
+
+<!-- ── App Shell ─────────────────────────────────────────────────────────── -->
+<div id="app" class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="flex items-center justify-between px-6 py-3 border-b border-border bg-surface">
+    <div class="flex items-center gap-3">
+      <div class="w-7 h-7 rounded-lg bg-teal flex items-center justify-center">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="6" stroke="#9fe1cb" stroke-width="1.5"/>
+          <path d="M5 8h6M8 5v6" stroke="#9fe1cb" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <span class="font-semibold text-text text-sm tracking-tight">Vox</span>
+      <span class="text-muted text-xs ml-1">Customer Voice AI</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <div id="store-stats" class="text-xs text-muted px-3 py-1 rounded-full border border-border"></div>
+      <button onclick="openIngest()" class="text-xs px-3 py-1.5 rounded-lg bg-teal-dark border border-teal-border text-teal-light hover:bg-teal transition-colors">
+        + Ingest data
+      </button>
+    </div>
+  </header>
+
+  <!-- Nav tabs -->
+  <nav class="flex gap-6 px-6 border-b border-border bg-surface">
+    <button onclick="switchTab('chat')" id="tab-chat" class="tab-active text-sm py-3 font-medium transition-colors">Chat</button>
+    <button onclick="switchTab('personas')" id="tab-personas" class="tab-inactive text-sm py-3 font-medium transition-colors">Personas</button>
+    <button onclick="switchTab('insights')" id="tab-insights" class="tab-inactive text-sm py-3 font-medium transition-colors">Insights</button>
+  </nav>
+
+  <!-- Main content -->
+  <main class="flex-1 flex overflow-hidden">
+
+    <!-- ── CHAT TAB ──────────────────────────────────────────────────────── -->
+    <div id="view-chat" class="flex-1 flex overflow-hidden">
+      <!-- Sidebar: persona selector -->
+      <aside class="w-56 border-r border-border bg-surface flex flex-col">
+        <div class="p-3 border-b border-border">
+          <p class="text-xs text-muted font-medium uppercase tracking-widest mb-2">Ask as persona</p>
+          <button onclick="selectPersona(null)" id="persona-btn-all"
+            class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-text bg-teal-dark border border-teal-border mb-1">
+            All voices (RAG)
+          </button>
+          <div id="persona-list-sidebar" class="space-y-1"></div>
+        </div>
+        <div class="p-3 flex-1 overflow-y-auto">
+          <p class="text-xs text-muted mb-2">Suggested questions</p>
+          <div id="suggested-questions" class="space-y-1.5"></div>
+        </div>
+      </aside>
+
+      <!-- Chat window -->
+      <div class="flex-1 flex flex-col">
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-6 space-y-5"></div>
+        <div class="border-t border-border bg-surface p-4">
+          <div id="active-persona-banner" class="hidden mb-3 px-3 py-2 rounded-lg text-xs"></div>
+          <div class="flex gap-3">
+            <textarea id="chat-input" rows="2"
+              class="flex-1 bg-bg border border-border rounded-xl px-4 py-3 text-sm text-text placeholder-muted resize-none"
+              placeholder="Ask anything about your customers…"
+              onkeydown="handleChatKey(event)"></textarea>
+            <button onclick="sendMessage()" id="send-btn"
+              class="px-4 py-2 bg-teal rounded-xl text-white text-sm font-medium hover:bg-teal-border transition-colors self-end">
+              Send
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PERSONAS TAB ──────────────────────────────────────────────────── -->
+    <div id="view-personas" class="hidden flex-1 p-6 overflow-y-auto">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h2 class="text-lg font-semibold text-text">Persona Explorer</h2>
+          <p class="text-sm text-muted mt-0.5">AI-synthesised customer archetypes, grounded in your data</p>
+        </div>
+        <div class="flex gap-2">
+          <select id="segment-filter" onchange="filterPersonas()" class="text-xs bg-surface border border-border text-subtle rounded-lg px-3 py-1.5">
+            <option value="">All segments</option>
+            <option value="enterprise">Enterprise</option>
+            <option value="mid-market">Mid-market</option>
+            <option value="startup">Startup</option>
+          </select>
+          <select id="risk-filter" onchange="filterPersonas()" class="text-xs bg-surface border border-border text-subtle rounded-lg px-3 py-1.5">
+            <option value="">All risk levels</option>
+            <option value="low">Low risk</option>
+            <option value="medium">Medium risk</option>
+            <option value="high">High risk</option>
+          </select>
+          <button onclick="synthesizePersonas()" id="synthesize-btn"
+            class="text-xs px-3 py-1.5 rounded-lg bg-purple-dark border border-purple-border text-purple-light hover:bg-purple transition-colors">
+            Re-synthesise
+          </button>
+        </div>
+      </div>
+      <div id="personas-grid" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      <div id="personas-empty" class="hidden text-center py-20">
+        <div class="text-muted text-sm mb-4">No personas yet. Synthesise from your ingested data.</div>
+        <button onclick="synthesizePersonas()" class="px-4 py-2 bg-purple-dark border border-purple-border text-purple-light rounded-lg text-sm hover:bg-purple transition-colors">
+          Synthesise personas
+        </button>
+      </div>
+    </div>
+
+    <!-- ── INSIGHTS TAB ──────────────────────────────────────────────────── -->
+    <div id="view-insights" class="hidden flex-1 p-6 overflow-y-auto">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h2 class="text-lg font-semibold text-text">Insights Dashboard</h2>
+          <p class="text-sm text-muted mt-0.5">Trends, signals, and alerts from your customer data</p>
+        </div>
+        <button onclick="loadInsights()" class="text-xs px-3 py-1.5 rounded-lg bg-surface border border-border text-muted hover:text-text transition-colors">
+          Refresh
+        </button>
+      </div>
+      <div id="insights-content"></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ── Ingest Modal ────────────────────────────────────────────────────────── -->
+<div id="ingest-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+  <div class="bg-surface border border-border rounded-2xl p-6 w-full max-w-lg mx-4">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-semibold text-text">Ingest data</h3>
+      <button onclick="closeIngest()" class="text-muted hover:text-text text-lg leading-none">✕</button>
+    </div>
+    <div class="mb-4">
+      <p class="text-xs text-muted mb-2">Source type</p>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="setIngestType('support_ticket')" class="ingest-type-btn active text-xs px-3 py-1.5 rounded-lg border border-border text-subtle" data-type="support_ticket">Support ticket</button>
+        <button onclick="setIngestType('review')" class="ingest-type-btn text-xs px-3 py-1.5 rounded-lg border border-border text-subtle" data-type="review">Review / NPS</button>
+        <button onclick="setIngestType('interview')" class="ingest-type-btn text-xs px-3 py-1.5 rounded-lg border border-border text-subtle" data-type="interview">Interview</button>
+        <button onclick="setIngestType('behavioral')" class="ingest-type-btn text-xs px-3 py-1.5 rounded-lg border border-border text-subtle" data-type="behavioral">Behavioral data</button>
+        <button onclick="setIngestType('crm')" class="ingest-type-btn text-xs px-3 py-1.5 rounded-lg border border-border text-subtle" data-type="crm">CRM / other</button>
+      </div>
+    </div>
+    <div class="mb-4">
+      <input id="ingest-source" type="text" placeholder="Source name (e.g. Zendesk, G2, Interview #3)"
+        class="w-full bg-bg border border-border rounded-lg px-3 py-2 text-sm text-text placeholder-muted"/>
+    </div>
+    <div class="mb-4">
+      <textarea id="ingest-text" rows="6" placeholder="Paste your data here — support ticket content, review text, interview transcript, analytics summary…"
+        class="w-full bg-bg border border-border rounded-lg px-3 py-3 text-sm text-text placeholder-muted resize-none"></textarea>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button onclick="closeIngest()" class="text-sm px-4 py-2 text-muted hover:text-text transition-colors">Cancel</button>
+      <button onclick="submitIngest()" class="text-sm px-4 py-2 bg-teal text-white rounded-lg hover:bg-teal-border transition-colors">
+        Ingest
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Persona Detail Modal ───────────────────────────────────────────────── -->
+<div id="persona-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+  <div class="bg-surface border border-border rounded-2xl p-6 w-full max-w-2xl mx-4 max-h-[85vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-6">
+      <div id="modal-persona-header"></div>
+      <button onclick="closePersonaModal()" class="text-muted hover:text-text text-lg leading-none">✕</button>
+    </div>
+    <div id="modal-persona-body"></div>
+    <div class="mt-6 pt-4 border-t border-border flex gap-2">
+      <button id="modal-chat-btn" class="text-sm px-4 py-2 bg-teal-dark border border-teal-border text-teal-light rounded-lg hover:bg-teal transition-colors">
+        Chat with this persona
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let currentTab = 'chat';
+let activePersonaId = null;
+let allPersonas = [];
+let ingestType = 'support_ticket';
+let isStreaming = false;
+let currentModal = null;
+
+const SUGGESTED = [
+  "What do power users love most?",
+  "What's causing churn?",
+  "What features are most requested?",
+  "How do enterprise customers differ from startups?",
+  "What's blocking adoption?",
+  "What pricing feedback are we getting?",
+];
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+  document.querySelectorAll('[id^="tab-"]').forEach(el => {
+    el.classList.remove('tab-active');
+    el.classList.add('tab-inactive');
+  });
+  document.getElementById('view-' + tab).classList.remove('hidden');
+  document.getElementById('tab-' + tab).classList.add('tab-active');
+  document.getElementById('tab-' + tab).classList.remove('tab-inactive');
+  currentTab = tab;
+  if (tab === 'personas') loadPersonas();
+  if (tab === 'insights') loadInsights();
+}
+
+// ── Store stats ───────────────────────────────────────────────────────────────
+async function refreshStats() {
+  try {
+    const r = await fetch('/api/store/stats');
+    const d = await r.json();
+    const el = document.getElementById('store-stats');
+    el.textContent = `${d.total} chunks indexed`;
+  } catch {}
+}
+
+// ── Personas ──────────────────────────────────────────────────────────────────
+async function loadPersonas() {
+  const r = await fetch('/api/personas');
+  const d = await r.json();
+  allPersonas = d.personas || [];
+  renderPersonasSidebar();
+  renderPersonasGrid(allPersonas);
+}
+
+function renderPersonasSidebar() {
+  const list = document.getElementById('persona-list-sidebar');
+  list.innerHTML = allPersonas.map(p => `
+    <button onclick="selectPersona('${p.id}')" id="persona-btn-${p.id}"
+      class="w-full text-left px-3 py-2 rounded-lg text-xs text-subtle hover:text-text hover:bg-border transition-colors">
+      ${p.name}
+    </button>
+  `).join('');
+}
+
+function selectPersona(id) {
+  activePersonaId = id;
+  document.querySelectorAll('[id^="persona-btn-"]').forEach(el => {
+    el.classList.remove('bg-teal-dark', 'border', 'border-teal-border', 'text-teal-light');
+    el.classList.add('hover:bg-border');
+  });
+  const btn = document.getElementById('persona-btn-' + (id || 'all'));
+  if (btn) {
+    btn.classList.add('bg-teal-dark', 'border', 'border-teal-border', 'text-teal-light');
+  }
+  const banner = document.getElementById('active-persona-banner');
+  if (id) {
+    const p = allPersonas.find(x => x.id === id);
+    if (p) {
+      banner.classList.remove('hidden');
+      banner.className = `mb-3 px-3 py-2 rounded-lg text-xs persona-card-${p.color || 'teal'} border`;
+      banner.textContent = `Speaking as: ${p.name} — ${p.tagline}`;
+    }
+  } else {
+    banner.classList.add('hidden');
+  }
+}
+
+function filterPersonas() {
+  const seg = document.getElementById('segment-filter').value;
+  const risk = document.getElementById('risk-filter').value;
+  const filtered = allPersonas.filter(p =>
+    (!seg || p.segment === seg) &&
+    (!risk || p.churn_risk === risk)
+  );
+  renderPersonasGrid(filtered);
+}
+
+function renderPersonasGrid(personas) {
+  const grid = document.getElementById('personas-grid');
+  const empty = document.getElementById('personas-empty');
+  if (!personas.length) {
+    grid.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  grid.innerHTML = personas.map(p => `
+    <div onclick="openPersonaModal('${p.id}')" class="persona-card-${p.color || 'teal'} border rounded-xl p-4 cursor-pointer hover:opacity-90 transition-opacity">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <span class="text-xs px-2 py-0.5 rounded-full font-medium segment-${p.segment || 'mid-market'}">${p.segment || 'mid-market'}</span>
+        </div>
+        <span class="text-xs risk-${p.churn_risk || 'medium'} font-medium">${p.churn_risk} risk</span>
+      </div>
+      <h3 class="text-sm font-semibold text-text mb-1">${p.name}</h3>
+      <p class="text-xs text-subtle mb-3 line-clamp-2">${p.tagline}</p>
+      <div class="flex flex-wrap gap-1">
+        ${(p.pain_points || []).slice(0,2).map(pain =>
+          `<span class="text-xs px-2 py-0.5 rounded-full tag-pain">${pain.substring(0,30)}</span>`
+        ).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+async function synthesizePersonas() {
+  const btn = document.getElementById('synthesize-btn');
+  btn.textContent = 'Synthesising…';
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/personas/synthesize', { method: 'POST' });
+    if (!r.ok) {
+      const e = await r.json();
+      alert(e.detail || 'Synthesis failed');
+      return;
+    }
+    const d = await r.json();
+    allPersonas = d.personas;
+    renderPersonasSidebar();
+    renderPersonasGrid(allPersonas);
+  } catch (e) {
+    alert('Error: ' + e.message);
+  } finally {
+    btn.textContent = 'Re-synthesise';
+    btn.disabled = false;
+  }
+}
+
+function openPersonaModal(id) {
+  const p = allPersonas.find(x => x.id === id);
+  if (!p) return;
+
+  document.getElementById('modal-persona-header').innerHTML = `
+    <div>
+      <div class="flex items-center gap-2 mb-1">
+        <h3 class="text-base font-semibold text-text">${p.name}</h3>
+        <span class="text-xs px-2 py-0.5 rounded-full segment-${p.segment}">${p.segment}</span>
+        <span class="text-xs risk-${p.churn_risk}">${p.churn_risk} churn risk</span>
+      </div>
+      <p class="text-sm text-muted">${p.tagline}</p>
+    </div>
+  `;
+
+  document.getElementById('modal-persona-body').innerHTML = `
+    <p class="text-sm text-subtle mb-5">${p.description}</p>
+
+    <div class="grid grid-cols-2 gap-4 mb-5">
+      <div class="bg-bg rounded-xl p-4">
+        <p class="text-xs text-muted uppercase tracking-widest mb-2">Pain points</p>
+        <ul class="space-y-1.5">
+          ${(p.pain_points || []).map(x => `<li class="text-xs text-subtle flex gap-2"><span class="text-rust mt-0.5">✗</span>${x}</li>`).join('')}
+        </ul>
+      </div>
+      <div class="bg-bg rounded-xl p-4">
+        <p class="text-xs text-muted uppercase tracking-widest mb-2">Motivations</p>
+        <ul class="space-y-1.5">
+          ${(p.motivations || []).map(x => `<li class="text-xs text-subtle flex gap-2"><span class="text-teal mt-0.5">✓</span>${x}</li>`).join('')}
+        </ul>
+      </div>
+    </div>
+
+    <div class="bg-bg rounded-xl p-4 mb-5">
+      <p class="text-xs text-muted uppercase tracking-widest mb-3">Behavioural fingerprint</p>
+      <div class="grid grid-cols-3 gap-3">
+        ${Object.entries(p.behavioral_fingerprint || {}).map(([k,v]) => `
+          <div>
+            <p class="text-xs text-muted mb-0.5">${k.replace(/_/g,' ')}</p>
+            <p class="text-xs text-text">${v}</p>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    ${p.evidence_quotes && p.evidence_quotes.length ? `
+    <div>
+      <p class="text-xs text-muted uppercase tracking-widest mb-3">Evidence quotes</p>
+      <div class="space-y-2">
+        ${p.evidence_quotes.map(q => `
+          <blockquote class="border-l-2 border-border pl-3 text-xs text-subtle italic">${q}</blockquote>
+        `).join('')}
+      </div>
+    </div>` : ''}
+  `;
+
+  document.getElementById('modal-chat-btn').onclick = () => {
+    closePersonaModal();
+    switchTab('chat');
+    selectPersona(id);
+    document.getElementById('chat-input').focus();
+  };
+
+  document.getElementById('persona-modal').classList.remove('hidden');
+}
+
+function closePersonaModal() {
+  document.getElementById('persona-modal').classList.add('hidden');
+}
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+function renderSuggestedQuestions() {
+  const el = document.getElementById('suggested-questions');
+  el.innerHTML = SUGGESTED.map(q => `
+    <button onclick="askQuestion('${q.replace(/'/g,"&#39;")}')"
+      class="w-full text-left text-xs text-muted hover:text-subtle px-2 py-1.5 rounded-lg hover:bg-border transition-colors">
+      ${q}
+    </button>
+  `).join('');
+}
+
+function askQuestion(q) {
+  document.getElementById('chat-input').value = q;
+  sendMessage();
+}
+
+function handleChatKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function appendMessage(role, content, streaming = false) {
+  const el = document.getElementById('chat-messages');
+  const id = 'msg-' + Date.now();
+  const isUser = role === 'user';
+  el.insertAdjacentHTML('beforeend', `
+    <div id="${id}" class="flex gap-3 ${isUser ? 'flex-row-reverse' : ''}">
+      <div class="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-semibold
+        ${isUser ? 'bg-border text-muted' : 'bg-teal-dark border border-teal-border text-teal-light'}">
+        ${isUser ? 'U' : 'V'}
+      </div>
+      <div class="${isUser
+        ? 'bg-border text-text'
+        : 'bg-surface border border-border text-subtle'
+      } rounded-xl px-4 py-3 text-sm max-w-2xl prose ${streaming ? 'streaming' : ''}">
+        ${content}${streaming ? '<span class="blink">▌</span>' : ''}
+      </div>
+    </div>
+  `);
+  el.scrollTop = el.scrollHeight;
+  return id;
+}
+
+function updateMessage(id, content, done = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const bubble = el.querySelector('div.prose');
+  bubble.innerHTML = renderMarkdown(content) + (done ? '' : '<span class="blink">▌</span>');
+  document.getElementById('chat-messages').scrollTop = document.getElementById('chat-messages').scrollHeight;
+}
+
+function renderMarkdown(text) {
+  // Minimal markdown: bold, bullets, numbered lists
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>')
+    .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/\n/g, '<br/>');
+}
+
+async function sendMessage() {
+  if (isStreaming) return;
+  const input = document.getElementById('chat-input');
+  const question = input.value.trim();
+  if (!question) return;
+  input.value = '';
+
+  appendMessage('user', question);
+  const msgId = appendMessage('assistant', '', true);
+  isStreaming = true;
+  document.getElementById('send-btn').disabled = true;
+
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, persona_id: activePersonaId }),
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      updateMessage(msgId, d.detail || 'Error generating answer.', true);
+      return;
+    }
+    updateMessage(msgId, d.answer, true);
+  } catch (e) {
+    updateMessage(msgId, 'Error: ' + e.message, true);
+  } finally {
+    isStreaming = false;
+    document.getElementById('send-btn').disabled = false;
+  }
+}
+
+// ── Insights ──────────────────────────────────────────────────────────────────
+async function loadInsights() {
+  const el = document.getElementById('insights-content');
+  el.innerHTML = '<div class="text-muted text-sm">Loading…</div>';
+  try {
+    const r = await fetch('/api/insights');
+    const d = await r.json();
+    renderInsights(d);
+  } catch (e) {
+    el.innerHTML = '<div class="text-muted text-sm">Error loading insights.</div>';
+  }
+}
+
+const TYPE_COLORS = {
+  support_ticket: 'tag-pain',
+  review: 'tag-praise',
+  interview: 'tag-feature_request',
+  behavioral: 'tag-onboarding',
+  crm: 'tag-pricing',
+};
+const TYPE_LABELS = {
+  support_ticket: 'Support',
+  review: 'Review',
+  interview: 'Interview',
+  behavioral: 'Behavioral',
+  crm: 'CRM',
+};
+
+function renderInsights(d) {
+  const el = document.getElementById('insights-content');
+  const total = d.total_chunks;
+  const breakdown = d.source_breakdown;
+  const tags = d.tag_frequencies;
+  const signals = d.top_signals;
+
+  // Build bar chart for source breakdown
+  const maxCount = Math.max(...Object.values(breakdown));
+  const barChart = Object.entries(breakdown).map(([type, count]) => {
+    const pct = Math.round((count / maxCount) * 100);
+    const cls = TYPE_COLORS[type] || 'tag-default';
+    return `
+      <div class="flex items-center gap-3 mb-2">
+        <span class="text-xs text-muted w-24 flex-shrink-0">${TYPE_LABELS[type] || type}</span>
+        <div class="flex-1 bg-border rounded-full h-1.5 overflow-hidden">
+          <div class="${cls} rounded-full h-1.5" style="width:${pct}%;background:currentColor;opacity:0.7"></div>
+        </div>
+        <span class="text-xs text-muted w-8 text-right">${count}</span>
+      </div>
+    `;
+  }).join('');
+
+  // Tag cloud
+  const maxTagCount = Math.max(...Object.values(tags));
+  const tagCloud = Object.entries(tags).map(([tag, count]) => {
+    const cls = `tag-${tag}` in document.styleSheets[0].cssRules ? `tag-${tag}` : 'tag-default';
+    const size = count >= maxTagCount * 0.7 ? 'text-sm' : count >= maxTagCount * 0.4 ? 'text-xs' : 'text-xs opacity-70';
+    return `<span class="${size} px-2 py-0.5 rounded-full ${cls} mr-1 mb-1 inline-block">${tag} (${count})</span>`;
+  }).join('');
+
+  el.innerHTML = `
+    <!-- KPI cards -->
+    <div class="grid grid-cols-3 gap-4 mb-8">
+      <div class="bg-surface border border-border rounded-xl p-4">
+        <p class="text-xs text-muted mb-1">Data chunks indexed</p>
+        <p class="text-2xl font-semibold text-text">${total}</p>
+      </div>
+      <div class="bg-surface border border-border rounded-xl p-4">
+        <p class="text-xs text-muted mb-1">Customer personas</p>
+        <p class="text-2xl font-semibold text-text">${d.persona_count}</p>
+      </div>
+      <div class="bg-surface border border-border rounded-xl p-4">
+        <p class="text-xs text-muted mb-1">Unique signal tags</p>
+        <p class="text-2xl font-semibold text-text">${Object.keys(tags).length}</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-6 mb-8">
+      <!-- Source breakdown -->
+      <div class="bg-surface border border-border rounded-xl p-5">
+        <p class="text-xs text-muted uppercase tracking-widest mb-4">Data sources</p>
+        ${barChart}
+      </div>
+      <!-- Tag frequencies -->
+      <div class="bg-surface border border-border rounded-xl p-5">
+        <p class="text-xs text-muted uppercase tracking-widest mb-4">Signal themes</p>
+        <div class="flex flex-wrap">${tagCloud}</div>
+      </div>
+    </div>
+
+    <!-- Top signals -->
+    <div class="bg-surface border border-border rounded-xl p-5">
+      <p class="text-xs text-muted uppercase tracking-widest mb-4">Top signals</p>
+      <div class="space-y-4">
+        ${signals.map(s => `
+          <div class="border-b border-border last:border-0 pb-4 last:pb-0">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="source-badge ${TYPE_COLORS[s.source_type] || 'tag-default'} px-1.5 py-0.5 rounded">${TYPE_LABELS[s.source_type] || s.source_type}</span>
+              <span class="text-xs text-muted">${s.source}</span>
+            </div>
+            <p class="text-xs text-subtle leading-relaxed mb-2">${s.text}…</p>
+            <div class="flex flex-wrap gap-1">
+              ${s.tags.map(t => `<span class="text-xs px-1.5 py-0.5 rounded tag-${t} source-badge">${t}</span>`).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ── Ingest modal ──────────────────────────────────────────────────────────────
+function openIngest() {
+  document.getElementById('ingest-modal').classList.remove('hidden');
+}
+function closeIngest() {
+  document.getElementById('ingest-modal').classList.add('hidden');
+}
+function setIngestType(type) {
+  ingestType = type;
+  document.querySelectorAll('.ingest-type-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.type === type);
+  });
+}
+async function submitIngest() {
+  const text = document.getElementById('ingest-text').value.trim();
+  const source = document.getElementById('ingest-source').value.trim() || 'Manual upload';
+  if (!text) return;
+  try {
+    const r = await fetch('/api/ingest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, source, source_type: ingestType }),
+    });
+    const d = await r.json();
+    closeIngest();
+    document.getElementById('ingest-text').value = '';
+    document.getElementById('ingest-source').value = '';
+    refreshStats();
+    // Show brief confirmation
+    const banner = document.createElement('div');
+    banner.className = 'fixed bottom-4 right-4 bg-teal-dark border border-teal-border text-teal-light text-xs px-4 py-2 rounded-lg z-50';
+    banner.textContent = `Ingested ${d.count} chunks from "${source}"`;
+    document.body.appendChild(banner);
+    setTimeout(() => banner.remove(), 3000);
+  } catch (e) {
+    alert('Ingest error: ' + e.message);
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  await refreshStats();
+  await loadPersonas();
+  renderSuggestedQuestions();
+
+  // Welcome message in chat
+  appendMessage('assistant',
+    'Hi! I\'m Vox. Ask me anything about your customers — I\'ll answer using real signals from your data. ' +
+    'Try a suggested question, or pick a persona on the left to hear directly from that archetype.',
+    false
+  );
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+// Close modals on backdrop click
+document.getElementById('ingest-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('ingest-modal')) closeIngest();
+});
+document.getElementById('persona-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('persona-modal')) closePersonaModal();
+});
+</script>
+</body>
+</html>
