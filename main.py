@@ -82,8 +82,11 @@ def api_chat(req: ChatRequest):
         raise HTTPException(400, "Question cannot be empty.")
     if store.stats()["total"] == 0:
         raise HTTPException(400, "No data ingested yet.")
-    answer = "".join(stream_answer(req.question, req.persona_id))
-    return {"answer": answer}
+    try:
+        answer = "".join(stream_answer(req.question, req.persona_id))
+        return {"answer": answer}
+    except Exception as e:
+        raise HTTPException(500, detail=str(e))
 
 
 # ── Insights ──────────────────────────────────────────────────────────────────
